@@ -13,7 +13,7 @@ except ImportError:
 
 import arrow
 from arrow import formatter, parser
-from arrow.constants import MAX_TIMESTAMP_US
+from arrow.constants import MAX_TIMESTAMP_MS, MAX_TIMESTAMP_US
 from arrow.parser import DateTimeParser, ParserError, ParserMatchError
 
 from .utils import make_full_tz_list
@@ -289,6 +289,20 @@ class TestDateTimeParserParse:
         # floats are not allowed with the "x" token
         with pytest.raises(ParserMatchError):
             self.parser.parse(f"{timestamp:f}", "x")
+
+    @pytest.mark.parametrize(
+        "year, microsecond", [(2250, 1), (2500, 1), (2900, 1), (2900, 3)]
+    )
+    def test_parse_expanded_timestamp_microsecond_precision(self, year, microsecond):
+        expected = datetime(year, 1, 1, microsecond=microsecond, tzinfo=timezone.utc)
+        epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
+        raw = (expected - epoch) // timedelta(microseconds=1)
+        if not MAX_TIMESTAMP_MS <= raw < MAX_TIMESTAMP_US:
+            pytest.skip("Outside the existing microsecond range on this platform")
+        assert self.parser.parse(str(raw), "x") == expected
+        result = arrow.get(str(raw), "x")
+        assert result.datetime == expected
+        assert result.to("+05:30").datetime.microsecond == microsecond
 
     def test_parse_names(self):
         self.expected = datetime(2012, 1, 1)
