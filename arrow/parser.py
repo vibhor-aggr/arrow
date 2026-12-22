@@ -29,7 +29,7 @@ except ImportError:
     from backports.zoneinfo import ZoneInfo, ZoneInfoNotFoundError  # type: ignore[import-not-found, no-redef]
 
 from arrow import locales
-from arrow.constants import DEFAULT_LOCALE
+from arrow.constants import DEFAULT_LOCALE, MAX_TIMESTAMP_MS, MAX_TIMESTAMP_US
 from arrow.util import next_weekday, normalize_timestamp
 
 
@@ -730,6 +730,10 @@ class DateTimeParser:
         expanded_timestamp = parts.get("expanded_timestamp")
 
         if expanded_timestamp is not None:
+            if MAX_TIMESTAMP_MS <= expanded_timestamp < MAX_TIMESTAMP_US:
+                return datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(
+                    microseconds=expanded_timestamp
+                )
             return datetime.fromtimestamp(
                 normalize_timestamp(expanded_timestamp),
                 tz=timezone.utc,
